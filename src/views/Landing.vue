@@ -224,10 +224,11 @@ onMounted(async () => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         ctaVisible.value = true
+        // Keep observing if we want to toggle back, but user usually wants trigger once
         observer.unobserve(entry.target)
       }
     })
-  }, { threshold: 0.3 })
+  }, { threshold: 0.15 })
   
   if (ctaSection.value) {
     observer.observe(ctaSection.value)
@@ -862,12 +863,13 @@ onUnmounted(() => {
                    </div>
                 </div>
              </div>
-             </div>
+
 
           </div>
           
           <!-- Progress Bar (Sticky Bottom) -->
-          <div class="absolute bottom-12 left-12 right-12 mix-blend-difference z-50">
+          <div class="absolute bottom-12 left-12 right-12 mix-blend-difference z-50 transition-opacity duration-500"
+               :class="{ 'opacity-0 pointer-events-none': ctaVisible }">
              <div class="h-[2px] w-full bg-white/20 overflow-hidden">
                 <div class="h-full bg-white transition-transform duration-75 ease-linear will-change-transform" :style="{ transform: `scaleX(${scrollProgress})`, transformOrigin: 'left' }"></div>
              </div>
@@ -922,9 +924,6 @@ onUnmounted(() => {
           </div>
        </footer>
     </section>
-
-  </div>
-</template>
 
   </div>
 </template>
