@@ -59,6 +59,8 @@ export async function listTasks(): Promise<Task[]> {
 
 /** 新增自訂任務 */
 export async function createCustomTaskDB(title: string, category: string) {
+  if (!title?.trim() || !category?.trim()) throw new Error('標題與分類不能為空')
+  if (title.length > 100 || category.length > 50) throw new Error('標題或分類長度超過限制')
   const userId = await ensureCurrentUser()
 
   const { data, error } = await supa
@@ -94,7 +96,7 @@ export async function deleteCustomTask(taskId: string | number) {
 /** 建立排程紀錄 (cbt_record) */
 export async function scheduleTask(userId: string, taskId: string | number, timeISO: string, notifyTypes: string[] = []) {
   // Double check userId consistency
-  const finalUserId = userId || await ensureCurrentUser()
+  const finalUserId = await ensureCurrentUser()
   
   console.log('[API] Scheduling Task:', { user_id: finalUserId, task_id: taskId, time: timeISO })
 
@@ -121,11 +123,14 @@ export async function scheduleTask(userId: string, taskId: string | number, time
 
 /** 取得儀表板統計資訊 */
 export async function stats(userId: string): Promise<Stats> {
-  const finalUserId = userId || await ensureCurrentUser()
+  const finalUserId = await ensureCurrentUser()
+  const limitDate = new Date()
+  limitDate.setMonth(limitDate.getMonth() - 3)
   const { data, error } = await supa
     .from('cbt_record')
     .select('status, anxiety_before, anxiety_after')
     .eq('user_id', finalUserId)
+    .gte('scheduled_time', limitDate.toISOString())
 
   if (error) throw error
 
@@ -146,7 +151,7 @@ export async function stats(userId: string): Promise<Stats> {
 
 /** 完成 CBT 反思填寫 */
 export async function completeWithCBT(userId: string, recordId: number, payload: any = {}) {
-  const finalUserId = userId || await ensureCurrentUser()
+  const finalUserId = await ensureCurrentUser()
   const { error } = await supa
     .from('cbt_record')
     .update({
@@ -167,7 +172,7 @@ export async function completeWithCBT(userId: string, recordId: number, payload:
 
 /** 取得待辦中的紀錄 (Fixed) */
 export async function getPendingRecords(userId: string): Promise<TaskRecord[]> {
-  const finalUserId = userId || await ensureCurrentUser()
+  const finalUserId = await ensureCurrentUser()
   console.log('[API] Fetching Pending for:', finalUserId)
   
   const { data, error } = await supa
@@ -188,7 +193,7 @@ export async function getPendingRecords(userId: string): Promise<TaskRecord[]> {
 
 /** 取得最近完成的紀錄 */
 export async function getRecentCompletedRecords(userId: string, limit = 10): Promise<TaskRecord[]> {
-  const finalUserId = userId || await ensureCurrentUser()
+  const finalUserId = await ensureCurrentUser()
   const { data, error } = await supa
     .from('cbt_record')
     .select('*')

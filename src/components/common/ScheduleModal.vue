@@ -42,17 +42,26 @@ async function onConfirm() {
 
     // CRITICAL FIX: Handle Ephemeral Tasks (String ID) -> Promote to DB Task (Number ID)
     let finalTaskId = props.task.task_id
+    let isPromoted = false
     if (typeof finalTaskId === 'string' && finalTaskId.startsWith('tmp_')) {
         console.log('[DEBUG] Promoting ephemeral task to DB...')
         // Create the task in DB first
         const newTask = await createCustomTaskDB(props.task.title, props.task.category)
         finalTaskId = newTask.task_id
+        isPromoted = true
         console.log('[DEBUG] Promoted to Task ID:', finalTaskId)
     }
 
     const isoTime = new Date(scheduledTime.value).toISOString()
-    // Ensure ID is passed as number if possible, though JS allows loose types, DB is strict
-    await scheduleTask(uid, finalTaskId, isoTime, [])
+    try {
+      await scheduleTask(uid, finalTaskId, isoTime, [])
+    } catch (e) {
+      if (isPromoted) {
+        // 遇到排程失敗時，清除剛建立的資料庫任務避免產生孤兒資料
+        import('@/services/supabaseApi').then(m => m.deleteCustomTask(finalTaskId)).catch(console.error)
+      }
+      throw e
+    }
     
     successData.value = { title: props.task.title, time: isoTime }
     step.value = 'success'

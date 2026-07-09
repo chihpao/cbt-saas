@@ -54,17 +54,16 @@ onMounted(async () => {
 async function loadPendingList() {
   try {
     const records = await getPendingRecords(store.userId)
-    const allTasks = await listTasks()
     pendingTasks.value = records.map((r) => {
-      const t = allTasks.find((at) => String(at.task_id) === String(r.task_id))
       return {
         ...r,
-        task_title: t ? t.title : `未知任務 (${r.task_id})`,
-        task_category: t ? t.category : '一般'
+        task_title: (r as any).task?.title || `未知任務 (${r.task_id})`,
+        task_category: (r as any).task?.category || '一般'
       }
     })
   } catch (e) {
     console.error('Load Error:', e)
+    notification.show('無法載入待辦任務，請稍後再試', 'error')
   } finally {
     loadingPending.value = false
   }
