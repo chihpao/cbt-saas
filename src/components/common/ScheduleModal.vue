@@ -52,7 +52,7 @@ async function onConfirm() {
 
     const isoTime = new Date(scheduledTime.value).toISOString()
     // Ensure ID is passed as number if possible, though JS allows loose types, DB is strict
-    await scheduleTask(uid, Number(finalTaskId), isoTime, [])
+    await scheduleTask(uid, finalTaskId, isoTime, [])
     
     successData.value = { title: props.task.title, time: isoTime }
     step.value = 'success'
