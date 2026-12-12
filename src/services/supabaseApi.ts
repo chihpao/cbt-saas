@@ -61,7 +61,8 @@ export async function listTasks(): Promise<Task[]> {
 export async function createCustomTaskDB(title: string, category: string) {
   if (!title?.trim() || !category?.trim()) throw new Error('標題與分類不能為空')
   if (title.length > 100 || category.length > 50) throw new Error('標題或分類長度超過限制')
-  const userId = await ensureCurrentUser()
+  const user = await getCurrentUser()
+  if (!user) throw new Error('請先登入再新增任務')
 
   const { data, error } = await supa
     .from('tasks')
@@ -69,7 +70,7 @@ export async function createCustomTaskDB(title: string, category: string) {
       title,
       category,
       is_default: false,
-      creator_user: userId
+      creator_user: user.id
     })
     .select('*')
     .single()
@@ -205,9 +206,3 @@ export async function getRecentCompletedRecords(userId: string, limit = 10): Pro
   if (error) throw error
   return data as TaskRecord[]
 }
-
-/* ===== 臨時任務處理 (已棄用，整合至 createCustomTaskDB) ===== */
-const EPHEMERAL_KEY = 'cbt_ephemeral_tasks'
-export function getEphemeralTasks() { return [] }
-export function addEphemeralTask(title: string, category: string) { return {} }
-export function clearEphemeralTasks() { localStorage.removeItem(EPHEMERAL_KEY) }

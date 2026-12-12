@@ -4,15 +4,12 @@ import { useRouter } from 'vue-router'
 import {
   listTasks,
   getCurrentUser,
-  getEphemeralTasks,
   createCustomTaskDB,
-  addEphemeralTask,
   deleteCustomTask,
   ensureCurrentUser
 } from '@/services/supabaseApi'
 import { useNotificationStore } from '@/stores/notification'
 import { useAppStore } from '@/stores/app'
-import { v4 as uuid } from 'uuid'
 import IconTaskList from '@/components/icons/IconTaskList.vue'
 import ScheduleModal from '@/components/common/ScheduleModal.vue'
 import type { Task } from '@/types'
@@ -37,12 +34,7 @@ async function onDeleteTask(t: Task, event: Event) {
   if (!confirm(`確定要刪除「${t.title}」嗎？`)) return
   
   try {
-    if ((t as any)._ephemeral) {
-      const list = getEphemeralTasks().filter((x: any) => x.task_id !== t.task_id)
-      localStorage.setItem('cbt_ephemeral_tasks', JSON.stringify(list))
-    } else {
-      await deleteCustomTask(t.task_id)
-    }
+    await deleteCustomTask(t.task_id)
     await refreshTasks()
     notification.show('任務已刪除', 'success')
   } catch (e: any) {
@@ -64,10 +56,8 @@ const tasksByCategory = computed(() => {
 })
 
 async function refreshTasks() {
-  const [user, dbTasks] = await Promise.all([getCurrentUser(), listTasks()])
-  const ephemerals = user ? [] : getEphemeralTasks()
-  tasks.value = [...dbTasks, ...ephemerals]
-  
+  tasks.value = await listTasks()
+
   // Ensure category selection remains valid
   if (!selectedCategory.value || !categoriesFromTasks.value.includes(selectedCategory.value)) {
     selectedCategory.value = categoriesFromTasks.value[0] || null
@@ -78,13 +68,12 @@ onMounted(async () => {
   loading.value = true
   try {
     if (!store.userId) {
-      let anon = localStorage.getItem('anon_id')
-      if (!anon) {
-        anon = uuid()
-        localStorage.setItem('anon_id', anon)
-      }
       const user = await getCurrentUser()
-      store.userId = user ? user.id : anon
+      if (!user) {
+        await router.replace('/login')
+        return
+      }
+      store.userId = user.id
     }
     await refreshTasks()
   } catch (e: any) {
@@ -99,11 +88,12 @@ async function onAddCustom() {
   creating.value = true
   try {
     const user = await getCurrentUser()
-    if (user) {
-      await createCustomTaskDB(customTitle.value.trim(), customCategory.value)
-    } else {
-      addEphemeralTask(customTitle.value.trim(), customCategory.value)
+    if (!user) {
+      notification.show('請先登入再新增任務', 'error')
+      await router.replace('/login')
+      return
     }
+    await createCustomTaskDB(customTitle.value.trim(), customCategory.value)
     await refreshTasks()
     customTitle.value = ''
     notification.show('任務已新增', 'success')

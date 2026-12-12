@@ -1,32 +1,53 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { getEphemeralTasks, addEphemeralTask, clearEphemeralTasks } from '../supabaseApi'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createCustomTaskDB } from '../supabaseApi'
 
-describe('supabaseApi Ephemeral Tasks', () => {
+const mocks = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  from: vi.fn(),
+  insert: vi.fn(),
+  select: vi.fn(),
+  single: vi.fn(),
+}))
+
+vi.mock('../supaClient', () => ({
+  supa: { auth: { getUser: mocks.getUser }, from: mocks.from },
+}))
+
+describe('自訂任務與登入', () => {
   beforeEach(() => {
-    localStorage.clear()
-    vi.clearAllMocks()
+    vi.resetAllMocks()
+    mocks.from.mockReturnValue({ insert: mocks.insert })
+    mocks.insert.mockReturnValue({ select: mocks.select })
+    mocks.select.mockReturnValue({ single: mocks.single })
   })
 
-  it('應該能新增並讀取臨時任務', () => {
-    const title = '測試任務'
-    const category = '心理'
-    
-    addEphemeralTask(title, category)
-    const tasks = getEphemeralTasks()
-    
-    expect(tasks).toHaveLength(1)
-    expect(tasks[0].title).toBe(title)
-    expect(tasks[0].category).toBe(category)
-    expect(tasks[0]._ephemeral).toBe(true)
+  it('未登入不會新增資料', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } })
+    await expect(createCustomTaskDB('測試任務', '心理')).rejects.toThrow('請先登入')
+    expect(mocks.from).not.toHaveBeenCalled()
   })
 
-  it('應該能清除所有臨時任務', () => {
-    addEphemeralTask('T1', 'C1')
-    addEphemeralTask('T2', 'C2')
-    
-    clearEphemeralTasks()
-    const tasks = getEphemeralTasks()
-    
-    expect(tasks).toHaveLength(0)
+  it('使用登入者身分新增自訂任務', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'verified-user' } } })
+    mocks.single.mockResolvedValue({ data: { task_id: 'fixture-task' }, error: null })
+    await expect(createCustomTaskDB('測試任務', '心理')).resolves.toEqual({ task_id: 'fixture-task' })
+    expect(mocks.from).toHaveBeenCalledWith('tasks')
+    expect(mocks.insert).toHaveBeenCalledWith({
+      title: '測試任務',
+      category: '心理',
+      is_default: false,
+      creator_user: 'verified-user',
+    })
+  })
+
+  it('不把資料庫寫入失敗當作成功', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: 'verified-user' } } })
+    mocks.single.mockResolvedValue({ data: null, error: new Error('Fixture DB unavailable') })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await expect(createCustomTaskDB('測試任務', '心理')).rejects.toThrow('Fixture DB unavailable')
+    } finally {
+      log.mockRestore()
+    }
   })
 })

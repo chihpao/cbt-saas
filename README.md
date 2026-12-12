@@ -23,7 +23,7 @@
 
 ### 前置需求
 
-- Node.js 18+
+- Node.js 22.12+
 - Supabase 專案 (需設定資料表與 RLS)
 
 ### 安裝與執行
@@ -37,7 +37,7 @@
    複製 `.env.example` 為 `.env` 並填入你的 Supabase URL 與 Anon Key。
    ```env
    VITE_SUPABASE_URL=your_url
-   VITE_SUPABASE_ANON_KEY=your_key
+   VITE_SUPABASE_ANON=your_publishable_or_anon_key
    ```
 
 3. **啟動開發伺服器**
@@ -49,6 +49,16 @@
    ```bash
    npm run build
    ```
+
+## 每週回顧通知（預設停用）
+
+郵件只通知收件人登入查看，不含焦慮分數、練習內容或其他個人紀錄。只寄給一個明確同意、由管理者設定的地址，不會掃描使用者資料。調整通知後，週報內容仍在登入後的專案畫面查看。
+
+- 瀏覽器只使用 Supabase publishable key 或舊版 anon key。**不要**把 Resend 金鑰、管理金鑰或觸發密碼放入 Vite 變數、Git、工單或對話。
+- 依照 `supabase/functions/.env.example` 的名稱，在 Supabase Edge Function Secrets 設定值。Resend 採用受驗證的寄件網域與最小權限的寄送金鑰；正式流程不以 Resend 測試寄件地址代送。另設獨立、隨機的至少 32 字元觸發密碼。新增排程前，先確認收件人、寄件人、登入網址與測試授權。
+- 保留平台的 JWT 驗證，排程器需帶相容的呼叫憑證，並且要有 `X-Weekly-Report-Secret`。只接受 POST。部署並核對設定後才設 `WEEKLY_REPORT_ENABLED=true`；未部署、未啟用或缺設定都不會寄信。測試使用替身，不寄真信。
+- 只有寄信服務實際接受請求才回報成功；接受不等於收件箱已收到。週次 idempotency key 用於 Resend 保留期間內的重試去重，不是永久寄送紀錄。
+- 已撤銷的舊 Resend 金鑰不可再使用。刪除工作樹的設定檔不會抹除 Git 歷史；如需重寫歷史，先另外確認對分支、標籤及現有 checkout 的影響。
 
 ## 資料庫結構 (SQL)
 
